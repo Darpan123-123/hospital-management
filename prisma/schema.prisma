@@ -1,0 +1,143 @@
+// Hospital Management System - Prisma Schema
+// Database: SQLite (dev.db file provided)
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  DOCTOR
+  PATIENT
+  RECEPTIONIST
+}
+
+enum AppointmentStatus {
+  PENDING
+  CONFIRMED
+  COMPLETED
+  CANCELLED
+}
+
+enum Gender {
+  MALE
+  FEMALE
+  OTHER
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  password  String
+  name      String
+  role      Role     @default(PATIENT)
+  phone     String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  patientProfile Patient?
+  doctorProfile  Doctor?
+  appointmentsAsPatient Appointment[] @relation("PatientAppointments")
+}
+
+model Patient {
+  id          String   @id @default(cuid())
+  userId      String   @unique
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  dateOfBirth DateTime?
+  gender      Gender?
+  bloodGroup  String?
+  address     String?
+  emergencyContact String?
+  medicalHistory String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  appointments Appointment[]
+  bills        Bill[]
+}
+
+model Doctor {
+  id             String   @id @default(cuid())
+  userId         String   @unique
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  specialization String
+  department     String?
+  qualification  String?
+  experience     Int?     // years
+  consultationFee Float   @default(500)
+  availableDays  String?  // e.g. "Mon,Tue,Wed"
+  availableFrom  String?  // e.g. "09:00"
+  availableTo    String?  // e.g. "17:00"
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  appointments Appointment[]
+}
+
+model Appointment {
+  id          String            @id @default(cuid())
+  patientId   String
+  doctorId    String
+  patient     Patient           @relation(fields: [patientId], references: [id])
+  doctor      Doctor            @relation(fields: [doctorId], references: [id])
+  userId      String?           // for quick access from user
+  user        User?             @relation("PatientAppointments", fields: [userId], references: [id])
+  date        DateTime
+  timeSlot    String            // e.g. "10:00-10:30"
+  reason      String?
+  status      AppointmentStatus @default(PENDING)
+  notes       String?
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+
+  bill Bill?
+}
+
+model Medicine {
+  id          String   @id @default(cuid())
+  name        String
+  description String?
+  category    String?
+  price       Float
+  stock       Int      @default(0)
+  manufacturer String?
+  expiryDate  DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  billItems BillItem[]
+}
+
+model Bill {
+  id            String   @id @default(cuid())
+  patientId     String
+  patient       Patient  @relation(fields: [patientId], references: [id])
+  appointmentId String?  @unique
+  appointment   Appointment? @relation(fields: [appointmentId], references: [id])
+  totalAmount   Float
+  paidAmount    Float    @default(0)
+  status        String   @default("UNPAID") // UNPAID, PAID, PARTIAL
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  items BillItem[]
+}
+
+model BillItem {
+  id         String   @id @default(cuid())
+  billId     String
+  bill       Bill     @relation(fields: [billId], references: [id], onDelete: Cascade)
+  medicineId String?
+  medicine   Medicine? @relation(fields: [medicineId], references: [id])
+  description String
+  quantity   Int      @default(1)
+  unitPrice  Float
+  total      Float
+}
